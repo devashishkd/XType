@@ -9,62 +9,73 @@ export default function Leaderboard({ players }) {
     return (b.accuracy || 0) - (a.accuracy || 0);
   });
   
-  // Get medal emoji for top 3 players
-  const getMedal = (index) => {
-    switch(index) {
-      case 0: return "🥇";
-      case 1: return "🥈";
-      case 2: return "🥉";
-      default: return `${index + 1}`;
-    }
+  // Get rank display
+  const getRankDisplay = (index) => {
+    if (index === 0) return '1st';
+    if (index === 1) return '2nd';
+    if (index === 2) return '3rd';
+    return `${index + 1}th`;
+  };
+  
+  // Get rank class
+  const getRankClass = (index) => {
+    if (index === 0) return 'gold';
+    if (index === 1) return 'silver';
+    if (index === 2) return 'bronze';
+    return '';
   };
   
   return (
-    <div className="leaderboard-container">
-      <div className="mb-6">
-        <h2 className="text-xl font-bold text-gray-800 mb-1">🏆 Leaderboard</h2>
-        <p className="text-gray-600 text-sm">Live rankings during gameplay</p>
+    <div className="leaderboard">
+      <div className="mb-4">
+        <h2 className="text-accent" style={{ fontSize: '1.25rem', fontWeight: '400' }}>
+          leaderboard
+        </h2>
+        <p className="text-dim" style={{ fontSize: '0.75rem' }}>
+          live rankings • {sortedPlayers.length} players
+        </p>
       </div>
       
       {sortedPlayers.length === 0 ? (
-        <div className="bg-gray-50 rounded-lg p-6 text-center">
-          <h3 className="font-medium text-gray-800 mb-2">👥 No Players Yet</h3>
-          <p className="text-gray-600 text-sm">Join the room to start playing!</p>
-          <p className="text-gray-600 text-sm">Leaderboard will update in real-time</p>
+        <div className="card text-center p-4">
+          <div className="text-dim mb-2">no players yet</div>
+          <p className="text-dim" style={{ fontSize: '0.75rem' }}>
+            waiting for players to join...
+          </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {sortedPlayers.map((player, index) => (
             <div 
               key={player.username}
-              className={`flex items-center justify-between p-4 rounded-lg ${
-                index === 0 
-                  ? "bg-yellow-50 border-l-4 border-yellow-500" 
-                  : index === 1 
-                    ? "bg-gray-50 border-l-4 border-gray-400" 
-                    : index === 2 
-                      ? "bg-amber-50 border-l-4 border-amber-700" 
-                      : "bg-white border border-gray-200"
-              }`}
+              className="leaderboard-item"
             >
-              <div className="flex items-center">
-                <div className="w-8 text-center font-bold text-gray-700">
-                  {getMedal(index)}
+              <div className="flex items-center gap-3">
+                <div className={`leaderboard-rank ${getRankClass(index)}`}>
+                  {getRankDisplay(index)}
                 </div>
-                <div className="ml-3">
-                  <div className="font-medium text-gray-800">
-                    {player.username}
-                  </div>
+                <div className="leaderboard-name">
+                  {player.username}
+                  {index === 0 && player.wpm > 0 && (
+                    <span className="text-accent ml-2" style={{ fontSize: '0.75rem' }}>
+                      ♔
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="flex space-x-4">
-                <div className="text-center">
-                  <div className="font-bold text-gray-800">{player.wpm || 0}</div>
-                  <div className="text-xs text-gray-500 uppercase">WPM</div>
+              
+              <div className="leaderboard-stats">
+                <div className="leaderboard-stat">
+                  <div className="leaderboard-stat-value">
+                    {player.wpm || 0}
+                  </div>
+                  <div className="leaderboard-stat-label">wpm</div>
                 </div>
-                <div className="text-center">
-                  <div className="font-bold text-gray-800">{player.accuracy || 0}%</div>
-                  <div className="text-xs text-gray-500 uppercase">Accuracy</div>
+                <div className="leaderboard-stat">
+                  <div className="leaderboard-stat-value">
+                    {player.accuracy || 0}%
+                  </div>
+                  <div className="leaderboard-stat-label">acc</div>
                 </div>
               </div>
             </div>
@@ -72,9 +83,30 @@ export default function Leaderboard({ players }) {
         </div>
       )}
       
-      <div className="mt-6 p-4 bg-gray-50 rounded-lg text-center">
-        <p className="text-gray-600 text-sm">Players: {sortedPlayers.length}</p>
-        <p className="text-gray-600 text-sm">Live updates every 200ms</p>
+      {sortedPlayers.length > 0 && (
+        <div className="mt-4 p-3 text-center" style={{ 
+          backgroundColor: 'var(--bg-color)',
+          borderRadius: '0.5rem'
+        }}>
+          <div className="flex justify-between text-dim" style={{ fontSize: '0.75rem' }}>
+            <span>avg wpm</span>
+            <span className="text-bright">
+              {Math.round(sortedPlayers.reduce((sum, p) => sum + (p.wpm || 0), 0) / sortedPlayers.length)}
+            </span>
+          </div>
+          <div className="flex justify-between text-dim mt-1" style={{ fontSize: '0.75rem' }}>
+            <span>avg accuracy</span>
+            <span className="text-bright">
+              {Math.round(sortedPlayers.reduce((sum, p) => sum + (p.accuracy || 0), 0) / sortedPlayers.length)}%
+            </span>
+          </div>
+        </div>
+      )}
+      
+      <div className="mt-4 text-center">
+        <p className="text-dim" style={{ fontSize: '0.625rem', opacity: 0.7 }}>
+          updates every 200ms during gameplay
+        </p>
       </div>
     </div>
   );

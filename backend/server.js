@@ -410,7 +410,7 @@ io.on("connection", (socket) => {
   });
 
   // Enhanced WPM updates with validation
-  socket.on("wpm:update", async ({ roomId, username: name, wpm, accuracy, progress }) => {
+  socket.on("wpm:update", async ({ roomId, username: name, wpm, accuracy, progress, isFinal }) => {
     try {
       const r = String(roomId || currentRoom || "");
       if (!r) return;
@@ -425,25 +425,25 @@ io.on("connection", (socket) => {
         wpm: Math.max(0, Math.min(1000, parseInt(wpm) || 0)),
         accuracy: Math.max(0, Math.min(100, parseInt(accuracy) || 100)),
         progress: Math.max(0, Math.min(100, parseInt(progress) || 0)),
-        isTyping: progress > 0 && progress < 100,
+        isTyping: !isFinal && progress > 0 && progress < 100,
         lastUpdate: Date.now()
       };
       
       playersMap.set(socket.id, updatedPlayer);
       await gameState.setRoomPlayers(r, playersMap);
       
-      // Throttled broadcast (every 200ms per room)
+      // Immediate broadcast for final results, throttled for updates
       const now = Date.now();
       const lastBroadcast = gameState.inMemoryState.gameStates.get(`${r}_lastBroadcast`) || 0;
       
-      if (now - lastBroadcast > 200) {
+      if (isFinal || now - lastBroadcast > 200) {
         gameState.inMemoryState.gameStates.set(`${r}_lastBroadcast`, now);
         const sortedPlayers = await getSortedPlayers(r);
         io.to(r).emit("players:update", sortedPlayers);
       }
       
     } catch (error) {
-      console.error('WMP update error:', error);
+      console.error('WPM update error:', error);
     }
   });
 
@@ -469,6 +469,44 @@ io.on("connection", (socket) => {
     }
   });
 
+  // Leave room handler
+  socket.on("leaveRoom", async ({ roomId }) => {
+    try {
+      const r = String(roomId || currentRoom || "");
+      if (!r) return;
+      
+      console.log(`👤 ${username} leaving room ${r}`);
+      
+      const playersMap = await gameState.getRoomPlayers(r);
+      if (playersMap && playersMap.has(socket.id)) {
+        playersMap.delete(socket.id);
+        
+        // Check if leaving player was host
+        const hostId = await gameState.getRoomHost(r);
+        if (hostId === socket.id && playersMap.size > 0) {
+          const newHostId = playersMap.keys().next().value;
+          await gameState.setRoomHost(r, newHostId);
+          io.to(r).emit("host:changed", { newHostId });
+        }
+        
+        // Update or clean up room
+        if (playersMap.size === 0) {
+          await gameState.deleteRoom(r);
+        } else {
+          await gameState.setRoomPlayers(r, playersMap);
+          const sortedPlayers = await getSortedPlayers(r);
+          io.to(r).emit("players:update", sortedPlayers);
+        }
+      }
+      
+      socket.leave(r);
+      currentRoom = null;
+      
+    } catch (error) {
+      console.error('Leave room error:', error);
+    }
+  });
+  
   // Enhanced disconnect handling
   socket.on("disconnect", async (reason) => {
     try {

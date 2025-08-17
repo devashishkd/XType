@@ -6,6 +6,7 @@ import Login from "./pages/Login.jsx";
 import Signup from "./pages/Signup.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Room from "./pages/Room.jsx";
+import Game from "./pages/Game.jsx";
 import './index.css'
 
 const root = createRoot(document.getElementById("root"));
@@ -19,6 +20,7 @@ root.render(
         <Route path="/signup" element={<Signup />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/room/:roomId" element={<Room />} />
+        <Route path="/game/:roomId" element={<Game />} />
       </Route>
     </Routes>
   </BrowserRouter>

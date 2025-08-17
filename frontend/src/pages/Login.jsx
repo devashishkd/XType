@@ -6,18 +6,23 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    setError(null);
+    
     if (!username.trim()) {
-      setError("Username is required");
+      setError("username is required");
       return;
     }
     if (!password.trim()) {
-      setError("Password is required");
+      setError("password is required");
       return;
     }
+    
+    setLoading(true);
     try {
       const { data } = await api.post("/auth/login", { username, password });
       localStorage.setItem("token", data.token);
@@ -26,78 +31,129 @@ export default function Login() {
     } catch (e) {
       console.error("Login error:", e);
       if (e.response) {
-        setError(`Login failed: ${e.response.data.message || e.response.statusText}`);
+        setError(e.response.data.message || e.response.statusText);
       } else if (e.request) {
-        setError("Network error: Unable to reach server");
+        setError("network error: unable to reach server");
       } else {
-        setError(`Login failed: ${e.message}`);
+        setError(e.message);
       }
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Sign in to your account
-          </h2>
+    <div className="min-h-screen flex items-center justify-center" style={{ paddingTop: '4rem' }}>
+      <div className="w-full max-w-md fade-in">
+        <div className="text-center mb-4">
+          <h1 className="text-accent mb-2" style={{ fontSize: '2.5rem', fontWeight: '300' }}>
+            login
+          </h1>
+          <p className="text-dim">enter your credentials to continue</p>
         </div>
-        <form className="mt-8 space-y-6" onSubmit={onSubmit}>
-          <div className="rounded-md shadow-sm -space-y-px">
-            <div>
-              <label htmlFor="username" className="sr-only">
-                Username
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </div>
-            <div>
-              <label htmlFor="password" className="sr-only">
-                Password
-              </label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+
+        <form onSubmit={onSubmit} className="card">
+          <div className="mb-3">
+            <label htmlFor="username" className="block text-dim mb-1" style={{ fontSize: '0.875rem' }}>
+              username
+            </label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              required
+              className="input"
+              placeholder="enter username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              disabled={loading}
+              autoComplete="username"
+              autoFocus
+            />
+          </div>
+
+          <div className="mb-4">
+            <label htmlFor="password" className="block text-dim mb-1" style={{ fontSize: '0.875rem' }}>
+              password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              className="input"
+              placeholder="enter password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+              autoComplete="current-password"
+            />
           </div>
 
           {error && (
-            <div className="text-red-500 text-sm text-center">
+            <div className="mb-3 p-2 text-center" style={{ 
+              backgroundColor: 'var(--error-extra-color)',
+              borderRadius: '0.5rem',
+              color: 'var(--error-color)',
+              fontSize: '0.875rem'
+            }}>
               {error}
             </div>
           )}
 
-          <div>
-            <button
-              type="submit"
-              className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-            >
-              Sign in
-            </button>
+          <button
+            type="submit"
+            className="btn btn-primary w-full mb-3"
+            disabled={loading}
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center',
+              gap: '0.5rem'
+            }}
+          >
+            {loading ? (
+              <>
+                <span className="loading"></span>
+                <span>logging in...</span>
+              </>
+            ) : (
+              'sign in'
+            )}
+          </button>
+
+          <div className="text-center">
+            <span className="text-dim" style={{ fontSize: '0.875rem' }}>
+              don't have an account?{' '}
+            </span>
+            <Link to="/signup" className="text-accent" style={{ fontSize: '0.875rem' }}>
+              register
+            </Link>
           </div>
         </form>
-        <div className="text-sm text-center text-gray-600">
-          Don't have an account?{" "}
-          <Link to="/signup" className="font-medium text-indigo-600 hover:text-indigo-500">
-            Sign up
-          </Link>
+
+        <div className="text-center mt-4">
+          <div className="flex items-center justify-center gap-2">
+            <div style={{ 
+              height: '1px', 
+              width: '60px', 
+              backgroundColor: 'var(--sub-alt-color)' 
+            }}></div>
+            <span className="text-dim" style={{ fontSize: '0.75rem' }}>or</span>
+            <div style={{ 
+              height: '1px', 
+              width: '60px', 
+              backgroundColor: 'var(--sub-alt-color)' 
+            }}></div>
+          </div>
+          
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="btn btn-ghost mt-3"
+            style={{ fontSize: '0.875rem' }}
+          >
+            continue as guest
+          </button>
         </div>
       </div>
     </div>
