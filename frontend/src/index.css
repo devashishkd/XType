@@ -204,6 +204,8 @@ a:hover {
   position: relative;
   display: inline-block;
   transition: color var(--transition-speed) ease;
+  /* Ensure spaces take up proper width */
+  min-width: 0.25em;
 }
 
 .typing-test .letter.correct {
@@ -212,6 +214,8 @@ a:hover {
 
 .typing-test .letter.incorrect {
   color: var(--error-color);
+  background-color: rgba(202, 71, 84, 0.1);
+  border-radius: 0.2em;
 }
 
 .typing-test .letter.extra {
@@ -221,12 +225,14 @@ a:hover {
 
 .typing-test .letter.current {
   position: relative;
+  background-color: rgba(226, 183, 20, 0.1);
+  border-radius: 0.2em;
 }
 
 .typing-test .letter.current::before {
   content: '';
   position: absolute;
-  left: 0;
+  left: -2px;
   top: 0;
   width: 2px;
   height: 100%;

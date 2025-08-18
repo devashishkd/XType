@@ -209,10 +209,9 @@ const getSortedPlayers = async (roomId) => {
         lastUpdate: p.lastUpdate || Date.now()
       }))
       .sort((a, b) => {
-        // Sort by WPM desc, then by progress desc, then by accuracy desc
-        if (b.wpm !== a.wpm) return b.wpm - a.wmp;
+        // Sort by progress desc, then by username
         if (b.progress !== a.progress) return b.progress - a.progress;
-        return b.accuracy - a.accuracy;
+        return a.username.localeCompare(b.username);
       });
     
     return players;
@@ -272,6 +271,11 @@ io.on("connection", (socket) => {
   // Enhanced room joining with better error handling
   socket.on("joinRoom", async ({ roomId, username: name }) => {
     try {
+      console.log("🚪 Join room event received");
+      console.log("Room ID:", roomId);
+      console.log("Username:", name);
+      console.log("Socket ID:", socket.id);
+      
       currentRoom = String(roomId);
       username = name || `Guest_${socket.id.substring(0, 6)}`;
       
@@ -281,8 +285,16 @@ io.on("connection", (socket) => {
       
       // Get or create players map
       let playersMap = await gameState.getRoomPlayers(currentRoom);
+      console.log("Players map before join:", playersMap);
+      
       if (!(playersMap instanceof Map)) {
         playersMap = new Map();
+      }
+      
+      // Set host if this is the first player
+      if (playersMap.size === 0) {
+        console.log(`👑 Setting ${username} as host of room ${currentRoom}`);
+        await gameState.setRoomHost(currentRoom, socket.id);
       }
       
       // Add player with enhanced data
@@ -291,6 +303,7 @@ io.on("connection", (socket) => {
       
       // Broadcast updated players list
       const sortedPlayers = await getSortedPlayers(currentRoom);
+      console.log("Sorted players:", sortedPlayers);
       io.to(currentRoom).emit("players:update", sortedPlayers);
       
       console.log(`✅ ${username} joined room ${currentRoom} (${sortedPlayers.length} players)`);
@@ -323,7 +336,7 @@ io.on("connection", (socket) => {
   });
 
   // Enhanced game start with validation
-  socket.on("startGame", async ({ roomId, text, duration = 60 }) => {
+  socket.on("startGame", async ({ roomId, text, duration = 30 }) => {
     try {
       const r = String(roomId || currentRoom || "");
       
@@ -367,30 +380,55 @@ io.on("connection", (socket) => {
   });
 
   // Enhanced game restart
-  socket.on("restartGame", async ({ roomId, text, duration = 60 }) => {
+  socket.on("restartGame", async ({ roomId, text, duration = 30 }) => {
     try {
+      console.log("🔄 Restart game event received");
+      console.log("Room ID:", roomId);
+      console.log("Text:", text);
+      console.log("Duration:", duration);
+      console.log("Socket ID:", socket.id);
+      console.log("Current room:", currentRoom);
+      console.log("Username:", username);
+      
       const r = String(roomId || currentRoom || "");
       
-      if (!r) return;
+      if (!r) {
+        console.log("❌ Invalid room ID");
+        socket.emit("error", { message: "Invalid room ID" });
+        return;
+      }
       
+      // Get host ID
       const hostId = await gameState.getRoomHost(r);
-      if (hostId !== socket.id) {
-        socket.emit("error", { message: "Only host can restart game" });
+      console.log("Host ID from state:", hostId);
+      console.log("Current socket ID:", socket.id);
+      
+      // If no host is set, set the current user as host
+      if (!hostId) {
+        console.log("⚠️ No host found, setting current user as host");
+        await gameState.setRoomHost(r, socket.id);
+      } else if (hostId !== socket.id) {
+        console.log("❌ User is not host, cannot restart game");
+        console.log(`Host: ${hostId}, Current: ${socket.id}`);
+        socket.emit("error", { message: "Only the host can restart the game" });
         return;
       }
       
       console.log(`🔄 Restarting game in room ${r} (${duration}s)`);
       
-      const validDuration = Math.max(10, Math.min(300, parseInt(duration)));
+      const validDuration = Math.max(10, Math.min(300, parseInt(duration) || 30));
       
-      // Reset players
+      // Clear any existing timer
+      gameState.clearTimer(r);
+      
+      // Reset all players' stats
       await resetRoomWPM(r);
       const sortedPlayers = await getSortedPlayers(r);
       io.to(r).emit("players:update", sortedPlayers);
       
-      // Restart game
+      // Send restart event with game data
       const gameData = {
-        text: text || "The quick brown fox jumps over the lazy dog.",
+        text: text || "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.",
         startTime: Date.now(),
         duration: validDuration,
         hostId: socket.id,
@@ -399,24 +437,38 @@ io.on("connection", (socket) => {
       
       io.to(r).emit("game:restart", gameData);
       console.log(`✅ Game restarted in room ${r}`);
+      console.log("Game data sent:", gameData);
       
-      // Set new timer
-      setGameTimer(r, validDuration);
+      // Timer will be set when game actually starts, not when restarted
       
     } catch (error) {
-      console.error('Restart game error:', error);
+      console.error('❌ Restart game error:', error);
       socket.emit("error", { message: "Failed to restart game" });
     }
   });
 
   // Enhanced WPM updates with validation
-  socket.on("wpm:update", async ({ roomId, username: name, wpm, accuracy, progress, isFinal }) => {
+  socket.on("wmp:update", async ({ roomId, username: name, wpm, accuracy, progress, isFinal }) => {
     try {
+      console.log("📊 WPM update received:");
+      console.log("Room ID:", roomId);
+      console.log("Username:", name);
+      console.log("WPM:", wpm);
+      console.log("Accuracy:", accuracy);
+      console.log("Progress:", progress);
+      console.log("Is final:", isFinal);
+      
       const r = String(roomId || currentRoom || "");
-      if (!r) return;
+      if (!r) {
+        console.log("Invalid room ID");
+        return;
+      }
       
       const playersMap = await gameState.getRoomPlayers(r);
-      if (!playersMap || !playersMap.has(socket.id)) return;
+      if (!playersMap || !playersMap.has(socket.id)) {
+        console.log("Player not found in room");
+        return;
+      }
       
       const player = playersMap.get(socket.id);
       const updatedPlayer = {
@@ -426,17 +478,19 @@ io.on("connection", (socket) => {
         accuracy: Math.max(0, Math.min(100, parseInt(accuracy) || 100)),
         progress: Math.max(0, Math.min(100, parseInt(progress) || 0)),
         isTyping: !isFinal && progress > 0 && progress < 100,
+        isFinal: isFinal || false,
         lastUpdate: Date.now()
       };
       
       playersMap.set(socket.id, updatedPlayer);
       await gameState.setRoomPlayers(r, playersMap);
       
-      // Immediate broadcast for final results, throttled for updates
+      // Always broadcast final results immediately, throttle regular updates
       const now = Date.now();
       const lastBroadcast = gameState.inMemoryState.gameStates.get(`${r}_lastBroadcast`) || 0;
       
       if (isFinal || now - lastBroadcast > 200) {
+        console.log(" Broadcasting players update");
         gameState.inMemoryState.gameStates.set(`${r}_lastBroadcast`, now);
         const sortedPlayers = await getSortedPlayers(r);
         io.to(r).emit("players:update", sortedPlayers);
@@ -584,15 +638,27 @@ process.on('SIGTERM', async () => {
 const PORT = process.env.PORT || 5000;
 
 const startServer = (port) => {
-  server.listen(port, () => {
-    console.log(`🚀 Server running on port ${port}`);
+  // Ensure port is a number and within valid range
+  const numPort = parseInt(port);
+  if (isNaN(numPort) || numPort < 0 || numPort >= 65536) {
+    console.error(`❌ Invalid port number: ${port}`);
+    process.exit(1);
+  }
+  
+  server.listen(numPort, () => {
+    console.log(`🚀 Server running on port ${numPort}`);
     console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`💾 Storage: ${redisClient ? 'Redis + Memory' : 'Memory only'}`);
   })
   .on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
-      console.log(`⚠️  Port ${port} is busy, trying ${port + 1}...`);
-      startServer(port + 1);
+      const nextPort = numPort + 1;
+      if (nextPort >= 65536) {
+        console.error(`❌ No available ports found`);
+        process.exit(1);
+      }
+      console.log(`⚠️  Port ${numPort} is busy, trying ${nextPort}...`);
+      startServer(nextPort);
     } else {
       console.error('❌ Server error:', err);
       process.exit(1);

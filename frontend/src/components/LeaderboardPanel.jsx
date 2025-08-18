@@ -1,12 +1,14 @@
 import React from "react";
 
 export default function LeaderboardPanel({ players, currentUser }) {
-  // Sort players by WPM (descending), then by accuracy (descending)
+  console.log("🏆 LeaderboardPanel received players:", players);
+  
+  // Sort players by progress (descending), then by username
   const sortedPlayers = [...players].sort((a, b) => {
-    if (b.wpm !== a.wpm) {
-      return (b.wpm || 0) - (a.wpm || 0);
+    if (b.progress !== a.progress) {
+      return (b.progress || 0) - (a.progress || 0);
     }
-    return (b.accuracy || 0) - (a.accuracy || 0);
+    return a.username.localeCompare(b.username);
   });
   
   // Get rank display
@@ -86,15 +88,9 @@ export default function LeaderboardPanel({ players, currentUser }) {
                   <div className="flex gap-3">
                     <div className="text-center">
                       <div className="text-bright" style={{ fontSize: '1rem', fontWeight: '600' }}>
-                        {player.wpm || 0}
+                        {player.progress || 0}%
                       </div>
-                      <div className="text-dim" style={{ fontSize: '0.625rem' }}>WPM</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-bright" style={{ fontSize: '1rem', fontWeight: '600' }}>
-                        {player.accuracy || 100}%
-                      </div>
-                      <div className="text-dim" style={{ fontSize: '0.625rem' }}>ACC</div>
+                      <div className="text-dim" style={{ fontSize: '0.625rem' }}>PROGRESS</div>
                     </div>
                   </div>
                 </div>
@@ -152,18 +148,6 @@ export default function LeaderboardPanel({ players, currentUser }) {
               room statistics
             </h3>
             <div className="space-y-1">
-              <div className="flex justify-between text-dim" style={{ fontSize: '0.75rem' }}>
-                <span>average wpm</span>
-                <span className="text-bright">
-                  {Math.round(sortedPlayers.reduce((sum, p) => sum + (p.wpm || 0), 0) / sortedPlayers.length)}
-                </span>
-              </div>
-              <div className="flex justify-between text-dim" style={{ fontSize: '0.75rem' }}>
-                <span>average accuracy</span>
-                <span className="text-bright">
-                  {Math.round(sortedPlayers.reduce((sum, p) => sum + (p.accuracy || 100), 0) / sortedPlayers.length)}%
-                </span>
-              </div>
               <div className="flex justify-between text-dim" style={{ fontSize: '0.75rem' }}>
                 <span>average progress</span>
                 <span className="text-bright">
