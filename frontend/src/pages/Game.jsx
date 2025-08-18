@@ -225,7 +225,7 @@ export default function Game() {
     setGameState('finished');
     
     // Send final update to server
-    socket.emit("wmp:update", {
+    socket.emit("wpm:update", {
       roomId,
       username,
       wpm: finalStats.wpm || 0,
@@ -263,7 +263,7 @@ export default function Game() {
         const stats = updateGameStats(newInput, gameStartTimeRef.current);
         
         // Send update to server
-        socket.emit("wmp:update", {
+        socket.emit("wpm:update", {
           roomId,
           username,
           wpm: stats?.wpm || 0,
@@ -280,7 +280,7 @@ export default function Game() {
       const stats = updateGameStats(newInput, gameStartTimeRef.current);
       
       // Send update to server
-      socket.emit("wmp:update", {
+      socket.emit("wpm:update", {
         roomId,
         username,
         wpm: stats?.wpm || 0,

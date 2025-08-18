@@ -8,6 +8,8 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/auth.js";
 import roomRoutes from "./routes/room.js";
 
+const playersMap = new Map()
+
 dotenv.config();
 connectDB();
 
@@ -57,7 +59,7 @@ const io = new Server(server, {
 
 // Redis setup for scalable session management
 let redisClient = null;
-const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
+const REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:6379'
 
 try {
   redisClient = new Redis(REDIS_URL, {
@@ -71,21 +73,21 @@ try {
   });
 
   redisClient.on('connect', () => {
-    console.log('✅ Redis connected successfully');
+    console.log('âœ… Redis connected successfully');
   });
 
   redisClient.on('error', (err) => {
-    console.warn('⚠️  Redis connection error:', err.message);
-    console.log('📝 Falling back to in-memory storage');
+    console.warn('Redis connection error:', err.message);
+    console.log('Falling back to in-memory storage');
     redisClient = null;
   });
 } catch (error) {
-  console.warn('⚠️  Redis setup failed:', error.message);
-  console.log('📝 Using in-memory storage');
+  console.warn('Redis setup failed:', error.message);
+  console.log('Using in-memory storage');
   redisClient = null;
 }
 
-// Game state management
+// Fixed Game state management class
 class GameStateManager {
   constructor() {
     this.inMemoryState = {
@@ -96,11 +98,33 @@ class GameStateManager {
     };
   }
 
+  // Helper method to convert Map to object for Redis storage
+  _mapToObject(map) {
+    if (!map || !(map instanceof Map)) return {};
+    const obj = {};
+    for (const [key, value] of map.entries()) {
+      obj[key] = value;
+    }
+    return obj;
+  }
+
+  // Helper method to convert object back to Map from Redis
+  _objectToMap(obj) {
+    if (!obj || typeof obj !== 'object') return new Map();
+    const map = new Map();
+    for (const [key, value] of Object.entries(obj)) {
+      map.set(key, value);
+    }
+    return map;
+  }
+
   async setRoomPlayers(roomId, players) {
     const key = `room:${roomId}:players`;
     if (redisClient) {
       try {
-        await redisClient.setex(key, 3600, JSON.stringify(players));
+        // Convert Map to plain object for Redis storage
+        const playersObject = this._mapToObject(players);
+        await redisClient.setex(key, 3600, JSON.stringify(playersObject));
       } catch (err) {
         console.warn('Redis write error:', err.message);
         this.inMemoryState.rooms.set(roomId, players);
@@ -115,7 +139,12 @@ class GameStateManager {
     if (redisClient) {
       try {
         const data = await redisClient.get(key);
-        return data ? JSON.parse(data) : new Map();
+        if (data) {
+          // Convert object back to Map
+          const playersObject = JSON.parse(data);
+          return this._objectToMap(playersObject);
+        }
+        return new Map();
       } catch (err) {
         console.warn('Redis read error:', err.message);
         return this.inMemoryState.rooms.get(roomId) || new Map();
@@ -131,6 +160,7 @@ class GameStateManager {
       try {
         await redisClient.setex(key, 3600, hostId);
       } catch (err) {
+        console.warn('Redis write error:', err.message);
         this.inMemoryState.hosts.set(roomId, hostId);
       }
     } else {
@@ -144,6 +174,7 @@ class GameStateManager {
       try {
         return await redisClient.get(key);
       } catch (err) {
+        console.warn('Redis read error:', err.message);
         return this.inMemoryState.hosts.get(roomId);
       }
     } else {
@@ -246,11 +277,11 @@ const resetRoomWPM = async (roomId) => {
 const setGameTimer = (roomId, duration) => {
   gameState.clearTimer(roomId);
   
-  console.log(`⏰ Setting timer for room ${roomId}: ${duration}s`);
+  console.log(`â° Setting timer for room ${roomId}: ${duration}s`);
   
   const timerId = setTimeout(async () => {
     try {
-      console.log(`⏰ Timer ended for room ${roomId}`);
+      console.log(`â° Timer ended for room ${roomId}`);
       io.to(roomId).emit("game:stopTyping", { roomId, timestamp: Date.now() });
       gameState.clearTimer(roomId);
     } catch (error) {
@@ -263,7 +294,7 @@ const setGameTimer = (roomId, duration) => {
 
 // Enhanced Socket.IO connection handling
 io.on("connection", (socket) => {
-  console.log(`🔌 Client connected: ${socket.id}`);
+  console.log(`ðŸ"Œ Client connected: ${socket.id}`);
   
   let currentRoom = null;
   let username = null;
@@ -271,7 +302,7 @@ io.on("connection", (socket) => {
   // Enhanced room joining with better error handling
   socket.on("joinRoom", async ({ roomId, username: name }) => {
     try {
-      console.log("🚪 Join room event received");
+      console.log("ðŸšª Join room event received");
       console.log("Room ID:", roomId);
       console.log("Username:", name);
       console.log("Socket ID:", socket.id);
@@ -279,7 +310,7 @@ io.on("connection", (socket) => {
       currentRoom = String(roomId);
       username = name || `Guest_${socket.id.substring(0, 6)}`;
       
-      console.log(`👤 ${username} joining room ${currentRoom}`);
+      console.log(`ðŸ'¤ ${username} joining room ${currentRoom}`);
       
       socket.join(currentRoom);
       
@@ -293,7 +324,7 @@ io.on("connection", (socket) => {
       
       // Set host if this is the first player
       if (playersMap.size === 0) {
-        console.log(`👑 Setting ${username} as host of room ${currentRoom}`);
+        console.log(`ðŸ'' Setting ${username} as host of room ${currentRoom}`);
         await gameState.setRoomHost(currentRoom, socket.id);
       }
       
@@ -306,7 +337,7 @@ io.on("connection", (socket) => {
       console.log("Sorted players:", sortedPlayers);
       io.to(currentRoom).emit("players:update", sortedPlayers);
       
-      console.log(`✅ ${username} joined room ${currentRoom} (${sortedPlayers.length} players)`);
+      console.log(`âœ… ${username} joined room ${currentRoom} (${sortedPlayers.length} players)`);
       
     } catch (error) {
       console.error('Join room error:', error);
@@ -448,7 +479,7 @@ io.on("connection", (socket) => {
   });
 
   // Enhanced WPM updates with validation
-  socket.on("wmp:update", async ({ roomId, username: name, wpm, accuracy, progress, isFinal }) => {
+  socket.on("wpm:update", async ({ roomId, username: name, wpm, accuracy, progress, isFinal }) => {
     try {
       console.log("📊 WPM update received:");
       console.log("Room ID:", roomId);
@@ -490,7 +521,7 @@ io.on("connection", (socket) => {
       const lastBroadcast = gameState.inMemoryState.gameStates.get(`${r}_lastBroadcast`) || 0;
       
       if (isFinal || now - lastBroadcast > 200) {
-        console.log(" Broadcasting players update");
+        console.log("📡 Broadcasting players update");
         gameState.inMemoryState.gameStates.set(`${r}_lastBroadcast`, now);
         const sortedPlayers = await getSortedPlayers(r);
         io.to(r).emit("players:update", sortedPlayers);
@@ -616,7 +647,7 @@ io.on("error", (error) => {
 
 // Graceful shutdown
 process.on('SIGTERM', async () => {
-  console.log('📴 SIGTERM received, shutting down gracefully...');
+  console.log('🔴 SIGTERM received, shutting down gracefully...');
   
   // Clear all timers
   for (const [roomId] of gameState.inMemoryState.timers) {
@@ -647,7 +678,7 @@ const startServer = (port) => {
   
   server.listen(numPort, () => {
     console.log(`🚀 Server running on port ${numPort}`);
-    console.log(`🌐 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`💾 Storage: ${redisClient ? 'Redis + Memory' : 'Memory only'}`);
   })
   .on('error', (err) => {
@@ -657,7 +688,7 @@ const startServer = (port) => {
         console.error(`❌ No available ports found`);
         process.exit(1);
       }
-      console.log(`⚠️  Port ${numPort} is busy, trying ${nextPort}...`);
+      console.log(`⚠️ Port ${numPort} is busy, trying ${nextPort}...`);
       startServer(nextPort);
     } else {
       console.error('❌ Server error:', err);
