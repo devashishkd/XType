@@ -1,5 +1,6 @@
 import React from "react";
 import { Outlet, useNavigate } from "react-router-dom";
+import Footer from "./components/Footer";
 
 export default function App() {
   const navigate = useNavigate();
@@ -92,21 +93,7 @@ export default function App() {
           <Outlet />
         </main>
         
-        <footer style={{ 
-          marginTop: '4rem', 
-          paddingTop: '2rem',
-          paddingBottom: '2rem',
-          borderTop: '2px solid var(--sub-alt-color)',
-          textAlign: 'center'
-        }}>
-          <div className="text-dim" style={{ fontSize: '0.875rem' }}>
-            <span>typingrace</span>
-            <span style={{ margin: '0 1rem' }}>•</span>
-            <span>a minimalist typing experience</span>
-            <span style={{ margin: '0 1rem' }}>•</span>
-            <span>inspired by monkeytype</span>
-          </div>
-        </footer>
+       <Footer/>
       </div>
     </div>
   );
